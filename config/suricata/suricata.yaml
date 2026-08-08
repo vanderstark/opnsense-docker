@@ -1,0 +1,153 @@
+%YAML 1.1
+---
+vars:
+  address-groups:
+    HOME_NET: "[192.168.0.0/16,10.0.0.0/8,172.16.0.0/12]"
+    EXTERNAL_NET: "!$HOME_NET"
+  port-groups:
+    HTTP_PORTS: "80"
+    HTTPS_PORTS: "443"
+    SHELLCODE_PORTS: "!80"
+
+default-log-dir: /var/log/suricata
+
+outputs:
+  - fast:
+      enabled: yes
+      filename: fast.log
+      append: yes
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert:
+            payload: yes
+            payload-buffer-size: 4kb
+            payload-printable: yes
+        - http:
+            extended: yes
+        - dns:
+            query: yes
+            answer: yes
+        - tls:
+            extended: yes
+        - files:
+            force-magic: no
+        - smtp:
+        - ssh:
+        - stats:
+            totals: yes
+            threads: no
+        - flow:
+        - netflow:
+
+threading:
+  set-cpu-affinity: no
+  cpu-affinity:
+    - management-cpu-set:
+        cpu: [ 0 ]
+    - receive-cpu-set:
+        cpu: [ 0 ]
+    - worker-cpu-set:
+        cpu: [ "1-" ]
+  detect-thread-ratio: 1.5
+
+af-packet:
+  - interface: ${SURICATA_INTERFACE:-eth1}
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    ring-size: 200000
+    block-size: 32768
+    copy-mode: ips
+    copy-iface: ${SURICATA_INTERFACE:-eth1}
+    buffer-size: 65535
+
+pcap-file:
+  - filename: /var/log/suricata/suricata.pcap
+    max-size: 1000mb
+
+app-layer:
+  protocols:
+    http:
+      enabled: yes
+      libhtp:
+        default-config:
+          personality: IDS
+          request-body-limit: 100kb
+          response-body-limit: 100kb
+    tls:
+      enabled: yes
+    dns:
+      enabled: yes
+    smtp:
+      enabled: yes
+    ssh:
+      enabled: yes
+
+rule-files:
+  - suricata.rules
+  - /var/lib/suricata/rules/*.rules
+
+classification-file: /etc/suricata/classification.config
+reference-config-file: /etc/suricata/reference.config
+
+threshold-file: /etc/suricata/threshold.config
+
+host-os-policy:
+  linux: [0, 0, 0, 0]
+  bsd: [0, 0, 0, 0]
+  bsdright: [0, 0, 0, 0]
+  old-linux: [0, 0, 0, 0]
+  old-solaris: [0, 0, 0, 0]
+  solaris: [0, 0, 0, 0]
+  hpux10: [0, 0, 0, 0]
+  hpux11: [0, 0, 0, 0]
+  irix: [0, 0, 0, 0]
+  macos: [0, 0, 0, 0]
+  vista: [0, 0, 0, 0]
+  windows: [0, 0, 0, 0]
+  windows2k3: [0, 0, 0, 0]
+
+engine-analysis:
+  rules-fast-pattern: yes
+  rules: yes
+
+stream:
+  memcap: 256mb
+  checksum-validation: yes
+  inline: auto
+  reassembly:
+    memcap: 256mb
+    depth: 1mb
+    toserver-chunk-size: 2560
+    toclient-chunk-size: 2560
+    randomize-chunk-size: yes
+
+host:
+  hash-size: 4096
+  prealloc: 1000
+  memcap: 16mb
+
+flow:
+  memcap: 128mb
+  hash-size: 65536
+  prealloc: 10000
+
+defrag:
+  memcap: 32mb
+  hash-size: 65536
+  trackers: 65535
+  max-frags: 65535
+
+host-os-policy:
+  windows: [0, 0, 0, 0]
+
+unix-command:
+  enabled: yes
+  filename: /var/run/suricata-command.socket
+
+legacy:
+  uricontent: enabled

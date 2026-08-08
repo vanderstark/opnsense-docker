@@ -1,0 +1,113 @@
+services:
+  # Suricata IDS/IPS - analisis traffic mirror
+  suricata:
+    image: jasonish/suricata:latest
+    container_name: opnsense-suricata
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE
+    network_mode: "host"
+    volumes:
+      - ./config/suricata/suricata.yaml:/etc/suricata/suricata.yaml:ro
+      - ./config/suricata/rules:/var/lib/suricata/rules:ro
+      - suricata_logs:/var/log/suricata
+    environment:
+      - SURICATA_INTERFACE=${SURICATA_INTERFACE:-eth1}
+    command: >
+      -i ${SURICATA_INTERFACE:-eth1}
+      -c /etc/suricata/suricata.yaml
+      --pidfile /var/run/suricata.pid
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # Zeek NSM - behavioral network monitoring
+  zeek:
+    image: zeek/zeek:latest
+    container_name: opnsense-zeek
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    network_mode: "host"
+    volumes:
+      - ./config/zeek/local.zeek:/usr/local/zeek/share/zeek/site/local.zeek:ro
+      - zeek_logs:/usr/local/zeek/logs
+    environment:
+      - ZEEK_INTERFACE=${ZEEK_INTERFACE:-eth1}
+    command: >
+      -i ${ZEEK_INTERFACE:-eth1}
+      local
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # CrowdSec Agent - log analysis + decision engine
+  crowdsec:
+    image: crowdsec/crowdsec:latest
+    container_name: opnsense-crowdsec
+    volumes:
+      - ./config/crowdsec/acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      - crowdsec_db:/var/lib/crowdsec/data
+      - crowdsec_config:/etc/crowdsec
+      # Mount log dari OPNsense (syslog), Suricata, Zeek
+      - suricata_logs:/var/log/suricata:ro
+      - zeek_logs:/usr/local/zeek/logs:ro
+    environment:
+      - CROWDSEC_ENROLL_KEY=${CROWDSEC_ENROLL_KEY:-}
+      - COLLECTIONS=crowdsecurity/freebsd crowdsecurity/suricata crowdsecurity/zeek crowdsecurity/crowdsec
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # CrowdSec Bouncer - enforce block ke OPNsense via API
+  crowdsec-bouncer:
+    image: crowdsec/cs-firewall-bouncer:latest
+    container_name: opnsense-crowdsec-bouncer
+    cap_add:
+      - NET_ADMIN
+    network_mode: "host"
+    volumes:
+      - crowdsec_config:/etc/crowdsec:ro
+    environment:
+      - CROWDSEC_LAPI_URL=http://localhost:8080
+      - BOUNCER_MODE=iptables
+    depends_on:
+      - crowdsec
+    restart: unless-stopped
+
+  # Grafana - dashboard visualisasi
+  grafana:
+    image: grafana/grafana:latest
+    container_name: opnsense-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-changeme}
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  suricata_logs:
+  zeek_logs:
+  crowdsec_db:
+  crowdsec_config:
+  grafana_data:

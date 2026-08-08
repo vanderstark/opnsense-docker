@@ -1,0 +1,43 @@
+# CrowdSec acquis.yaml - log sources configuration
+# Sources dari OPNsense, Suricata, Zeek
+# Format: satu acquisition per dokumen (dipisah ---)
+
+filenames:
+  - /var/log/opnsense/filter.log
+labels:
+  type: opnsense-firewall
+---
+filenames:
+  - /var/log/suricata/eve.json
+labels:
+  type: suricata
+---
+filenames:
+  - /usr/local/zeek/logs/conn.log
+labels:
+  type: zeek-conn
+---
+filenames:
+  - /usr/local/zeek/logs/http.log
+labels:
+  type: zeek-http
+---
+filenames:
+  - /usr/local/zeek/logs/dns.log
+labels:
+  type: zeek-dns
+---
+filenames:
+  - /usr/local/zeek/logs/ssl.log
+labels:
+  type: zeek-ssl
+---
+filenames:
+  - /usr/local/zeek/logs/notice.log
+labels:
+  type: zeek-notice
+---
+filenames:
+  - /usr/local/zeek/logs/weird.log
+labels:
+  type: zeek-weird
